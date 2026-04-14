@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Planejador de Refeições</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --pink:#b5386b;--pink-light:#fce8f2;
+  --amber:#e8832a;--amber-light:#fef3e8;
+  --purple:#6b4fbb;--purple-light:#f0ecfb;
+  --bg:#f5f3ee;--surface:#ffffff;--surface2:#f9f8f5;
+  --border:#e8e4dc;--text:#1a1a18;--muted:#7a7870;
+  --radius:16px;--radius-sm:10px;--shadow:0 2px 12px rgba(0,0,0,.07);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:15px;line-height:1.5}
+
+/* HEADER */
+.header{background:var(--pink);color:#fff;position:sticky;top:0;z-index:100;box-shadow:0 2px 20px rgba(181,56,107,.3)}
+.header-inner{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;gap:8px}
+.logo{font-family:'Syne',sans-serif;font-size:16px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}
+.logo span{opacity:.6;font-weight:400}
+.header-controls{display:flex;gap:6px}
+.hpill{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.25);color:#fff;padding:5px 11px;border-radius:20px;font-size:13px;font-weight:500;cursor:pointer;display:flex;align-items:center;gap:5px;white-space:nowrap}
+
+/* OVERLAYS / DRAWERS */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:200}
+.overlay.open{display:flex;align-items:flex-end}
+.drawer{background:var(--surface);border-radius:20px 20px 0 0;width:100%;padding:20px 18px 36px;animation:slideUp .25s ease;max-height:85vh;overflow-y:auto}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:translateY(0)}}
+.drawer-handle{width:36px;height:4px;background:var(--border);border-radius:2px;margin:0 auto 16px}
+.drawer h3{font-family:'Syne',sans-serif;font-size:17px;font-weight:600;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.pick-btn{padding:10px 8px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--surface2);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--text);transition:all .15s;text-align:center}
+.pick-btn.active{background:var(--pink);color:#fff;border-color:var(--pink)}
+
+/* YEAR PICKER — stepper style */
+.year-stepper{display:flex;align-items:center;justify-content:center;gap:16px;margin-bottom:20px}
+.year-step-btn{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--border);background:var(--surface2);font-size:22px;font-weight:300;cursor:pointer;display:flex;align-items:center;justify-content:center;font-family:'DM Sans',sans-serif;color:var(--pink);transition:background .15s}
+.year-step-btn:active{background:var(--pink-light)}
+.year-display{font-family:'Syne',sans-serif;font-size:32px;font-weight:700;color:var(--text);min-width:90px;text-align:center}
+.year-known{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.year-known-btn{padding:7px 16px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface2);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--muted)}
+.year-known-btn:active{background:var(--pink-light)}
+
+/* BOTTOM NAV */
+.bottom-nav{position:fixed;bottom:0;left:0;right:0;width:100%;background:var(--surface);border-top:1.5px solid var(--border);display:flex;z-index:999;padding-bottom:env(safe-area-inset-bottom);-webkit-backface-visibility:hidden;backface-visibility:hidden;transform:translateZ(0)}
+.nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:9px 2px;border:none;background:transparent;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--muted);font-size:9px;font-weight:500;transition:color .15s}
+.nav-btn.active{color:var(--pink)}
+.nav-icon{width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-size:17px;border-radius:8px;transition:background .15s}
+.nav-btn.active .nav-icon{background:var(--pink-light)}
+
+/* MAIN */
+.main{padding:14px 14px 110px;max-width:500px;margin:0 auto}
+.section{display:none}.section.active{display:block}
+.section-title{font-family:'Syne',sans-serif;font-size:20px;font-weight:700;margin-bottom:14px;color:var(--text)}
+
+/* CARDS */
+.card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);padding:16px;margin-bottom:12px;box-shadow:var(--shadow)}
+
+/* FORM */
+.field{margin-bottom:12px}
+.field label{display:block;font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:5px}
+.field input,.field select{width:100%;padding:11px 13px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--surface2);font-size:15px;font-family:'DM Sans',sans-serif;color:var(--text);-webkit-appearance:none;appearance:none}
+.field input:focus,.field select:focus{outline:none;border-color:var(--pink);background:#fff}
+.field-row{display:flex;gap:8px}.field-row .field{flex:1}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px 16px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--surface);color:var(--text);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;transition:all .15s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--pink);color:#fff;border-color:var(--pink);width:100%;padding:13px;font-size:15px;border-radius:12px;margin-top:4px}
+.btn-danger{background:#fef2f2;color:#dc2626;border-color:#fecaca;padding:6px 10px;font-size:12px}
+.btn-ghost{background:transparent;border-color:transparent;color:var(--pink);padding:8px 12px;font-size:13px}
+
+/* WEEK TABS */
+.week-tabs-wrap{margin-bottom:14px}
+.week-tabs-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;-webkit-overflow-scrolling:touch}
+.week-tabs-scroll::-webkit-scrollbar{display:none}
+.week-tab{padding:8px 16px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--muted);white-space:nowrap;flex-shrink:0;transition:all .15s}
+.week-tab.active{background:var(--pink);color:#fff;border-color:var(--pink)}
+.week-tab.add-week{background:transparent;border-color:var(--pink);color:var(--pink);font-size:18px;padding:6px 14px}
+.week-del-btn{background:rgba(220,38,38,.08);color:#dc2626;border:1.5px solid #fecaca;border-radius:20px;padding:7px 11px;font-size:12px;cursor:pointer;white-space:nowrap;flex-shrink:0;font-family:'DM Sans',sans-serif;font-weight:500}
+
+/* DAY CARDS */
+.day-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:10px;overflow:hidden;box-shadow:var(--shadow)}
+.day-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;border-bottom:1px solid var(--border)}
+.day-name{font-family:'Syne',sans-serif;font-size:15px;font-weight:600}
+.day-total-pill{background:var(--pink-light);color:var(--pink);font-size:12px;font-weight:500;padding:4px 10px;border-radius:20px}
+.day-body{padding:8px 14px 12px;display:none}
+.day-card.open .day-body{display:block}
+.day-card.open .chevron{transform:rotate(180deg)}
+.chevron{font-size:13px;color:var(--muted);transition:transform .25s}
+.meal-type-label{font-size:11px;font-weight:500;text-transform:uppercase;letter-spacing:.6px;color:var(--muted);margin:10px 0 5px}
+.meal-item{background:var(--surface2);border-radius:var(--radius-sm);padding:10px 12px;margin-bottom:6px;border:1px solid var(--border)}
+.meal-item-name{font-size:14px;font-weight:500;margin-bottom:3px}
+.meal-item-ings{font-size:12px;color:var(--muted);margin-bottom:5px;line-height:1.4}
+.meal-item-footer{display:flex;align-items:center;justify-content:space-between}
+.meal-price{font-size:13px;font-weight:500;color:var(--pink)}
+.meal-actions{display:flex;gap:5px}
+.meal-empty{font-size:12px;color:var(--muted);padding:4px 0 2px}
+
+/* QTY STEPPER */
+.qty-stepper{display:flex;align-items:center;border:1.5px solid var(--border);border-radius:var(--radius-sm);background:var(--surface2);overflow:hidden;height:42px}
+.qty-stepper button{width:38px;height:100%;border:none;background:transparent;font-size:20px;font-weight:300;color:var(--pink);cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;transition:background .12s;font-family:'DM Sans',sans-serif;line-height:1}
+.qty-stepper button:active{background:var(--pink-light)}
+.qty-stepper input{flex:1;border:none;background:transparent;text-align:center;font-size:15px;font-family:'DM Sans',sans-serif;color:var(--text);font-weight:500;width:40px;min-width:36px;padding:0 2px}
+.qty-stepper input:focus{outline:none}
+.qty-stepper input::-webkit-inner-spin-button,.qty-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.qty-stepper input[type=number]{-moz-appearance:textfield}
+.ing-row{display:flex;gap:6px;align-items:flex-end;margin-bottom:8px;background:var(--surface2);border-radius:var(--radius-sm);padding:10px;border:1px solid var(--border)}
+.ing-row .field{margin-bottom:0}
+.ing-row .field-qty{flex:0 0 120px}
+.ing-row .field-ing{flex:1}
+
+/* ING LIST */
+.ing-list{display:flex;flex-direction:column;gap:8px}
+.ing-card{display:flex;align-items:center;background:var(--surface2);border-radius:var(--radius-sm);padding:11px 12px;border:1px solid var(--border);gap:8px}
+.ing-card-info{flex:1;min-width:0}
+.ing-card-name{font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ing-card-unit{font-size:12px;color:var(--muted)}
+.ing-card-price{font-size:14px;font-weight:600;color:var(--pink);white-space:nowrap}
+.ing-dot{width:32px;height:32px;border-radius:10px;background:var(--pink-light);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+
+/* SHOP */
+.shop-item{display:flex;align-items:center;justify-content:space-between;padding:11px 0;border-bottom:1px solid var(--border);gap:8px}
+.shop-item:last-child{border-bottom:none}
+.shop-item-name{font-size:14px;font-weight:500}
+.shop-item-qty{font-size:12px;color:var(--muted)}
+.shop-item-price{font-size:14px;font-weight:500;color:var(--pink);white-space:nowrap}
+.shop-total-bar{display:flex;justify-content:space-between;align-items:center;background:var(--pink);color:#fff;border-radius:12px;padding:14px 16px;margin-top:12px}
+.shop-total-label{font-size:13px;opacity:.8}
+.shop-total-val{font-family:'Syne',sans-serif;font-size:22px;font-weight:700}
+
+/* HISTORY */
+.hist-year-card{background:var(--surface);border-radius:var(--radius);border:1px solid var(--border);margin-bottom:10px;overflow:hidden;box-shadow:var(--shadow)}
+.hist-year-head{display:flex;align-items:center;justify-content:space-between;padding:12px 14px;cursor:pointer;border-bottom:1px solid var(--border)}
+.hist-year-title{font-family:'Syne',sans-serif;font-size:15px;font-weight:600}
+.hist-year-body{padding:8px 14px 12px;display:none}
+.hist-year-card.open .hist-year-body{display:block}
+.hist-year-card.open .chevron{transform:rotate(180deg)}
+.hist-row{display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:14px}
+.hist-row:last-child{border-bottom:none}
+.hist-row-label{color:var(--muted);font-size:13px}
+.hist-row-sub{font-size:11px;color:var(--muted)}
+.hist-row-val{font-weight:500;color:var(--pink)}
+
+/* PRICE HISTORY */
+.ing-sel-scroll{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px;margin-bottom:12px;-webkit-overflow-scrolling:touch}
+.ing-sel-scroll::-webkit-scrollbar{display:none}
+.ing-sel-btn{padding:7px 14px;border-radius:20px;border:1.5px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--text);white-space:nowrap;flex-shrink:0}
+.ing-sel-btn.active{background:var(--pink);color:#fff;border-color:var(--pink)}
+.chart-wrap{position:relative;width:100%;height:200px}
+
+/* STATS */
+.stat-row{display:flex;gap:8px;margin-bottom:14px}
+.stat-pill{flex:1;background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:10px 12px;box-shadow:var(--shadow)}
+.stat-pill-label{font-size:11px;color:var(--muted);font-weight:500;text-transform:uppercase;letter-spacing:.4px;margin-bottom:3px}
+.stat-pill-val{font-family:'Syne',sans-serif;font-size:18px;font-weight:700}
+.stat-pill-val.pink{color:var(--pink)}
+
+.htab-row{display:flex;gap:6px;margin-bottom:14px}
+.htab{flex:1;padding:10px;border-radius:var(--radius-sm);border:1.5px solid var(--border);background:var(--surface);font-size:13px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;color:var(--text);transition:all .15s}
+.htab.active{background:var(--pink);color:#fff;border-color:var(--pink)}
+
+.empty-state{text-align:center;padding:32px 20px;color:var(--muted)}
+.empty-state .emoji{font-size:36px;margin-bottom:8px}
+.empty-state p{font-size:14px;line-height:1.6}
+.toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%) translateY(20px);background:var(--text);color:#fff;padding:10px 18px;border-radius:20px;font-size:13px;font-weight:500;opacity:0;pointer-events:none;transition:all .3s;z-index:500;white-space:nowrap}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-inner">
+    <div class="logo">🥗 Refeições <span>/ planejamento</span></div>
+    <div class="header-controls">
+      <button class="hpill" onclick="openYearPicker()">📅 <span id="cur-year-label">2025</span></button>
+      <button class="hpill" onclick="openMonthPicker()"><span id="cur-month-label">Abril</span> ▾</button>
+    </div>
+  </div>
+</div>
+
+<!-- YEAR PICKER -->
+<div class="overlay" id="year-overlay" onclick="closeOverlay('year-overlay',event)">
+  <div class="drawer">
+    <div class="drawer-handle"></div>
+    <h3>Selecionar ano</h3>
+    <div class="year-stepper">
+      <button class="year-step-btn" onclick="stepYear(-1)">−</button>
+      <div class="year-display" id="year-display">2025</div>
+      <button class="year-step-btn" onclick="stepYear(1)">+</button>
+    </div>
+    <div style="font-size:12px;color:var(--muted);text-align:center;margin-bottom:12px">Com dados salvos</div>
+    <div class="year-known" id="year-known"></div>
+    <button class="btn btn-primary" onclick="confirmYear()" style="margin-top:16px">Confirmar ano</button>
+  </div>
+</div>
+
+<!-- MONTH PICKER -->
+<div class="overlay" id="month-overlay" onclick="closeOverlay('month-overlay',event)">
+  <div class="drawer">
+    <div class="drawer-handle"></div>
+    <h3>Selecionar mês</h3>
+    <div class="grid3" id="month-grid"></div>
+  </div>
+</div>
+
+<!-- EDIT INGREDIENT -->
+<div class="overlay" id="edit-overlay" onclick="closeOverlay('edit-overlay',event)">
+  <div class="drawer">
+    <div class="drawer-handle"></div>
+    <h3>Editar ingrediente</h3>
+    <input type="hidden" id="edit-ing-idx">
+    <div class="field"><label>Nome</label><input type="text" id="edit-ing-name"></div>
+    <div class="field-row">
+      <div class="field"><label>Unidade</label><input type="text" id="edit-ing-unit" placeholder="kg, un, L"></div>
+      <div class="field"><label>Preço (R$)</label><input type="text" id="edit-ing-price" inputmode="numeric" placeholder="0,00" oninput="maskPrice(this)"></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:8px">
+      <button class="btn" style="flex:1" onclick="closeOverlay('edit-overlay')">Cancelar</button>
+      <button class="btn btn-primary" style="flex:2;margin-top:0" onclick="updateIngredient()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- SEMANA -->
+  <section class="section active" id="sec-semana">
+    <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:4px">
+      <div class="section-title" id="week-title" style="margin-bottom:0">Abril 2025</div>
+    </div>
+    <!-- WEEK TABS -->
+    <div class="week-tabs-wrap">
+      <div class="week-tabs-scroll" id="week-tabs"></div>
+    </div>
+    <div class="stat-row" id="week-stats"></div>
+    <div id="week-grid"></div>
+  </section>
+
+  <!-- ADICIONAR -->
+  <section class="section" id="sec-add">
+    <div class="section-title">Nova refeição</div>
+    <div class="card">
+      <div class="field-row">
+        <div class="field"><label>Semana</label><select id="sel-week"></select></div>
+        <div class="field"><label>Dia</label><select id="sel-day"></select></div>
+      </div>
+      <div class="field"><label>Tipo</label>
+        <select id="sel-type">
+          <option value="cafe">☀️ Café da manhã</option>
+          <option value="almoco">🌿 Almoço</option>
+          <option value="jantar">🌙 Jantar</option>
+        </select>
+      </div>
+      <div class="field"><label>Nome da receita</label><input type="text" id="inp-title" placeholder="Ex: Frango grelhado com arroz"></div>
+      <div class="field">
+        <label>Ingredientes</label>
+        <div id="ing-form-list"></div>
+        <button class="btn btn-ghost" onclick="addIngRow()" style="margin-top:4px">+ Adicionar ingrediente</button>
+      </div>
+      <button class="btn btn-primary" onclick="saveMeal()">Salvar refeição</button>
+    </div>
+  </section>
+
+  <!-- INGREDIENTES -->
+  <section class="section" id="sec-prices">
+    <div class="section-title">Ingredientes</div>
+    <div class="card">
+      <div style="font-size:13px;font-weight:500;margin-bottom:12px;color:var(--muted)">Cadastrar novo</div>
+      <div class="field"><label>Nome</label><input type="text" id="inp-ing-name" placeholder="Ex: Arroz, Frango, Cenoura"></div>
+      <div class="field-row">
+        <div class="field"><label>Unidade</label><input type="text" id="inp-ing-unit" placeholder="kg, un, L, g"></div>
+        <div class="field"><label>Preço (R$)</label><input type="text" id="inp-ing-price" inputmode="numeric" placeholder="0,00" oninput="maskPrice(this)"></div>
+      </div>
+      <button class="btn btn-primary" onclick="saveIngredient()">Adicionar ingrediente</button>
+    </div>
+    <div class="section-title" style="font-size:16px;margin-top:4px">Cadastrados</div>
+    <div class="ing-list" id="ing-list"></div>
+  </section>
+
+  <!-- HISTÓRICO -->
+  <section class="section" id="sec-history">
+    <div class="section-title">Histórico</div>
+    <div class="htab-row">
+      <button class="htab active" id="htab-annual" onclick="switchHistTab('annual')">Anual</button>
+      <button class="htab" id="htab-prices" onclick="switchHistTab('prices')">Preços</button>
+    </div>
+    <div id="hist-annual"></div>
+    <div id="hist-prices" style="display:none"></div>
+  </section>
+
+  <!-- COMPRAS -->
+  <section class="section" id="sec-shop">
+    <div class="section-title">Lista de compras</div>
+    <div class="card" style="background:var(--pink);color:#fff;border-color:var(--pink)">
+      <div style="font-size:13px;opacity:.75;margin-bottom:2px">Mês selecionado</div>
+      <div id="shop-month-label" style="font-family:'Syne',sans-serif;font-size:18px;font-weight:700">Abril 2025</div>
+    </div>
+    <div style="margin-bottom:10px">
+      <label style="font-size:12px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.4px;display:block;margin-bottom:6px">Semanas incluídas</label>
+      <div id="shop-week-filter" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+    </div>
+    <button class="btn btn-primary" onclick="genShop()" style="margin-bottom:14px">Gerar lista de compras</button>
+    <div id="shop-content"></div>
+  </section>
+
+</div>
+
+<nav class="bottom-nav">
+  <button class="nav-btn active" onclick="switchTab('semana',this)"><div class="nav-icon">📅</div><span>Semana</span></button>
+  <button class="nav-btn" onclick="switchTab('add',this)"><div class="nav-icon">➕</div><span>Refeição</span></button>
+  <button class="nav-btn" onclick="switchTab('prices',this)"><div class="nav-icon">🥦</div><span>Ingredientes</span></button>
+  <button class="nav-btn" onclick="switchTab('history',this)"><div class="nav-icon">📊</div><span>Histórico</span></button>
+  <button class="nav-btn" onclick="switchTab('shop',this)"><div class="nav-icon">🛒</div><span>Compras</span></button>
+</nav>
+
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+const MONTHS=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
+const MONTHS_SHORT=["Jan","Fev","Mar","Abr","Mai","Jun","Jul","Ago","Set","Out","Nov","Dez"];
+const DAYS=["Segunda","Terça","Quarta","Quinta","Sexta","Sábado","Domingo"];
+const TYPES={cafe:"Café",almoco:"Almoço",jantar:"Jantar"};
+const EMOJIS={cafe:"☀️",almoco:"🌿",jantar:"🌙"};
+const ING_ICONS=["🥩","🥕","🧅","🍚","🥦","🧄","🍅","🥚","🧀","🫙","🍋","🫒","🌽","🥑","🍞","🧈","🐟","🍄"];
+
+function ls(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch{return d}}
+function ss(k,v){localStorage.setItem(k,JSON.stringify(v))}
+
+const NOW=new Date();
+let curYear=NOW.getFullYear();
+let curMonth=NOW.getMonth();
+
+// weeks per month: { "2025_3": [1,2,3] }  — array of week numbers
+let weekData=ls("prm4_weeks",{});
+// meals key: "year_month_week_day_type"
+let meals=ls("prm4_meals",{});
+let ings=ls("prm4_ings",[]);
+let priceHist=ls("prm4_pricehist",{});
+
+let curWeek=1; // current week number (1-based index in the weeks array)
+let yearPickerVal=curYear; // temp value while dragging year picker
+
+/* ─── WEEK HELPERS ─── */
+function wKey(){return `${curYear}_${curMonth}`}
+function getWeeks(y,m){return weekData[`${y}_${m}`]||[1]}
+function getWeeksNow(){return getWeeks(curYear,curMonth)}
+function saveWeeks(y,m,arr){weekData[`${y}_${m}`]=arr;ss("prm4_weeks",weekData)}
+
+function ensureWeek(){
+  const ws=getWeeksNow();
+  if(!ws.includes(curWeek))curWeek=ws[0]||1;
+}
+
+function addWeek(){
+  const ws=[...getWeeksNow()];
+  const next=(ws[ws.length-1]||0)+1;
+  ws.push(next);
+  saveWeeks(curYear,curMonth,ws);
+  curWeek=next;
+  renderWeekTabs();renderWeek();
+  showToast(`Semana ${next} criada!`);
+}
+
+function deleteWeek(wNum){
+  const ws=getWeeksNow().filter(w=>w!==wNum);
+  if(!ws.length){showToast("Deve ter ao menos 1 semana");return}
+  saveWeeks(curYear,curMonth,ws);
+  // delete all meals for this week
+  const prefix=`${curYear}_${curMonth}_${wNum}_`;
+  Object.keys(meals).forEach(k=>{if(k.startsWith(prefix))delete meals[k]});
+  ss("prm4_meals",meals);
+  curWeek=ws[0];
+  renderWeekTabs();renderWeek();
+  showToast("Semana removida");
+}
+
+/* ─── MEAL HELPERS ─── */
+function mKey(y,m,w,d,t){return `${y}_${m}_${w}_${d}_${t}`}
+function getMeals(y,m,w,d,t){return meals[mKey(y,m,w,d,t)]||[]}
+function setMeals(y,m,w,d,t,arr){meals[mKey(y,m,w,d,t)]=arr;ss("prm4_meals",meals)}
+function getIngPrice(name){const f=ings.find(i=>i.name===name);return f?parseFloat(f.price):0}
+function getIngUnit(name){const f=ings.find(i=>i.name===name);return f?f.unit:""}
+
+function recordPrice(name,price){
+  if(!priceHist[name])priceHist[name]={};
+  priceHist[name][`${curYear}_${curMonth}`]=parseFloat(price)||0;
+  ss("prm4_pricehist",priceHist);
+}
+
+function showToast(msg){
+  const t=document.getElementById("toast");
+  t.textContent=msg;t.classList.add("show");
+  setTimeout(()=>t.classList.remove("show"),2200);
+}
+
+/* ─── YEAR PICKER ─── */
+function openYearPicker(){
+  yearPickerVal=curYear;
+  document.getElementById("year-display").textContent=yearPickerVal;
+  // show years that have data
+  const yearsWithData=new Set();
+  Object.keys(meals).forEach(k=>{const y=parseInt(k.split("_")[0]);if(y)yearsWithData.add(y)});
+  Object.keys(weekData).forEach(k=>{const y=parseInt(k.split("_")[0]);if(y)yearsWithData.add(y)});
+  const arr=[...yearsWithData].filter(y=>y!==curYear).sort((a,b)=>a-b);
+  document.getElementById("year-known").innerHTML=arr.length
+    ?arr.map(y=>`<button class="year-known-btn" onclick="jumpYear(${y})">${y}</button>`).join("")
+    :`<div style="font-size:13px;color:var(--muted)">Nenhum outro ano com dados</div>`;
+  document.getElementById("year-overlay").classList.add("open");
+}
+function stepYear(delta){
+  yearPickerVal+=delta;
+  document.getElementById("year-display").textContent=yearPickerVal;
+}
+function jumpYear(y){
+  yearPickerVal=y;
+  document.getElementById("year-display").textContent=y;
+}
+function confirmYear(){
+  curYear=yearPickerVal;
+  document.getElementById("year-overlay").classList.remove("open");
+  document.getElementById("cur-year-label").textContent=curYear;
+  ensureWeek();
+  updateLabels();renderWeekTabs();renderWeek();
+}
+
+function openMonthPicker(){
+  document.getElementById("month-grid").innerHTML=MONTHS.map((m,i)=>
+    `<button class="pick-btn${i===curMonth?" active":""}" onclick="selectMonth(${i})">${m}</button>`).join("");
+  document.getElementById("month-overlay").classList.add("open");
+}
+function closeOverlay(id,e){
+  if(!e||e.target===document.getElementById(id))
+    document.getElementById(id).classList.remove("open");
+}
+function selectMonth(i){
+  curMonth=i;
+  document.getElementById("month-overlay").classList.remove("open");
+  document.getElementById("cur-month-label").textContent=MONTHS[i];
+  ensureWeek();
+  updateLabels();renderWeekTabs();renderWeek();
+}
+function updateLabels(){
+  const label=`${MONTHS[curMonth]} ${curYear}`;
+  document.getElementById("week-title").textContent=`${label}`;
+  document.getElementById("shop-month-label").textContent=label;
+}
+
+/* ─── WEEK TABS ─── */
+function renderWeekTabs(){
+  const ws=getWeeksNow();
+  ensureWeek();
+  const scroll=document.getElementById("week-tabs");
+  scroll.innerHTML="";
+  ws.forEach(w=>{
+    const btn=document.createElement("button");
+    btn.className="week-tab"+(w===curWeek?" active":"");
+    btn.textContent=`${w}ª semana`;
+    btn.onclick=()=>{curWeek=w;renderWeekTabs();renderWeek()};
+    scroll.appendChild(btn);
+  });
+  // delete current week btn (only if >1 week)
+  if(ws.length>1){
+    const del=document.createElement("button");
+    del.className="week-del-btn";
+    del.textContent="✕ Remover";
+    del.onclick=()=>{if(confirm(`Remover ${curWeek}ª semana e todas as refeições?`))deleteWeek(curWeek)};
+    scroll.appendChild(del);
+  }
+  // add week btn
+  const add=document.createElement("button");
+  add.className="week-tab add-week";
+  add.title="Nova semana";
+  add.textContent="+";
+  add.onclick=addWeek;
+  scroll.appendChild(add);
+}
+
+/* ─── TABS ─── */
+function switchTab(name,btn){
+  document.querySelectorAll(".section").forEach(s=>s.classList.remove("active"));
+  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
+  document.getElementById("sec-"+name).classList.add("active");
+  btn.classList.add("active");
+  if(name==="add"){buildAddSelects();if(!document.getElementById("ing-form-list").children.length)addIngRow()}
+  if(name==="prices")renderIngList();
+  if(name==="history")renderHistory();
+  if(name==="shop")renderShopWeekFilter();
+}
+
+/* ─── ADD FORM SELECTS ─── */
+function buildAddSelects(){
+  // week select
+  const sw=document.getElementById("sel-week");
+  sw.innerHTML=getWeeksNow().map(w=>`<option value="${w}"${w===curWeek?" selected":""}>${w}ª semana</option>`).join("");
+  // day select
+  const sd=document.getElementById("sel-day");
+  if(!sd.options.length)sd.innerHTML=DAYS.map(d=>`<option value="${d}">${d}</option>`).join("");
+}
+
+/* ─── ING ROWS ─── */
+function addIngRow(qty=1,ingName=""){
+  const div=document.createElement("div");div.className="ing-row";
+  const opts=ings.map(i=>`<option value="${i.name}"${i.name===ingName?" selected":""}>${i.name} — R$${parseFloat(i.price).toFixed(2)}/${i.unit}</option>`).join("");
+  div.innerHTML=`
+    <div class="field field-qty"><label>Qtd</label>
+      <div class="qty-stepper">
+        <button type="button" onclick="stepQty(this,-1)">−</button>
+        <input type="number" min="0.01" step="0.01" value="${parseFloat(qty)||1}">
+        <button type="button" onclick="stepQty(this,1)">+</button>
+      </div>
+    </div>
+    <div class="field field-ing"><label>Ingrediente</label>
+      <select><option value="">— selecione —</option>${opts}</select>
+    </div>
+    <button class="btn btn-danger" onclick="this.closest('.ing-row').remove()" style="margin-bottom:0;flex-shrink:0;padding:8px 10px">✕</button>`;
+  document.getElementById("ing-form-list").appendChild(div);
+}
+function stepQty(btn,delta){
+  const input=btn.parentElement.querySelector("input");
+  let val=parseFloat(input.value)||0;
+  val=Math.max(0.01,Math.round((val+delta)*100)/100);
+  input.value=val%1===0?val:val.toFixed(2);
+}
+function getIngRows(){
+  return Array.from(document.querySelectorAll("#ing-form-list .ing-row")).map(r=>{
+    const qty=parseFloat(r.querySelector("input").value)||0;
+    const name=r.querySelector("select").value;
+    if(!name)return null;
+    return{qty,name,unit:getIngUnit(name),price:getIngPrice(name),total:qty*getIngPrice(name)};
+  }).filter(Boolean);
+}
+
+/* ─── SAVE MEAL ─── */
+function saveMeal(){
+  const weekNum=parseInt(document.getElementById("sel-week").value);
+  const day=document.getElementById("sel-day").value;
+  const type=document.getElementById("sel-type").value;
+  const title=document.getElementById("inp-title").value.trim();
+  const ingRows=getIngRows();
+  if(!title){showToast("Digite o nome da receita");return}
+  const arr=getMeals(curYear,curMonth,weekNum,day,type);
+  arr.push({title,ings:ingRows});
+  setMeals(curYear,curMonth,weekNum,day,type,arr);
+  document.getElementById("inp-title").value="";
+  document.getElementById("ing-form-list").innerHTML="";
+  addIngRow();
+  showToast("Refeição salva!");
+  if(weekNum!==curWeek){curWeek=weekNum;renderWeekTabs()}
+  renderWeek();
+  switchTab("semana",document.querySelectorAll(".nav-btn")[0]);
+}
+function deleteMeal(w,day,type,idx){
+  const arr=getMeals(curYear,curMonth,w,day,type);
+  arr.splice(idx,1);setMeals(curYear,curMonth,w,day,type,arr);
+  renderWeek();showToast("Refeição removida");
+}
+function editMeal(w,day,type,idx){
+  const arr=getMeals(curYear,curMonth,w,day,type);
+  const m=arr[idx];
+  buildAddSelects();
+  document.getElementById("sel-week").value=w;
+  document.getElementById("sel-day").value=day;
+  document.getElementById("sel-type").value=type;
+  document.getElementById("inp-title").value=m.title;
+  document.getElementById("ing-form-list").innerHTML="";
+  (m.ings||[]).forEach(i=>addIngRow(i.qty,i.name));
+  arr.splice(idx,1);setMeals(curYear,curMonth,w,day,type,arr);
+  renderWeek();
+  switchTab("add",document.querySelectorAll(".nav-btn")[1]);
+}
+
+function dayTotal(w,day){
+  return["cafe","almoco","jantar"].reduce((s,t)=>
+    s+getMeals(curYear,curMonth,w,day,t).reduce((s2,m)=>
+      s2+(m.ings||[]).reduce((s3,i)=>s3+(i.total||0),0),0),0);
+}
+function weekTotal(w){return DAYS.reduce((s,d)=>s+dayTotal(w,d),0)}
+function weekMealCount(w){
+  let c=0;DAYS.forEach(d=>["cafe","almoco","jantar"].forEach(t=>{c+=getMeals(curYear,curMonth,w,d,t).length}));
+  return c;
+}
+function monthTotalAllWeeks(){
+  return getWeeksNow().reduce((s,w)=>s+weekTotal(w),0);
+}
+
+/* ─── RENDER WEEK ─── */
+function renderWeek(){
+  const wt=weekTotal(curWeek),wc=weekMealCount(curWeek),mt=monthTotalAllWeeks();
+  document.getElementById("week-stats").innerHTML=`
+    <div class="stat-pill"><div class="stat-pill-label">Esta semana</div><div class="stat-pill-val pink">R$ ${wt.toFixed(2)}</div></div>
+    <div class="stat-pill"><div class="stat-pill-label">Mês total</div><div class="stat-pill-val">R$ ${mt.toFixed(2)}</div></div>
+    <div class="stat-pill"><div class="stat-pill-label">Refeições</div><div class="stat-pill-val">${wc}</div></div>`;
+
+  const g=document.getElementById("week-grid");g.innerHTML="";
+  DAYS.forEach(day=>{
+    const total=dayTotal(curWeek,day);
+    const dc=document.createElement("div");dc.className="day-card open";
+    let body="";
+    ["cafe","almoco","jantar"].forEach(type=>{
+      const ms=getMeals(curYear,curMonth,curWeek,day,type);
+      body+=`<div class="meal-type-label">${EMOJIS[type]} ${TYPES[type]}</div>`;
+      if(!ms.length)body+=`<div class="meal-empty">Nada planejado</div>`;
+      else ms.forEach((m,i)=>{
+        const mt2=(m.ings||[]).reduce((a,x)=>a+(x.total||0),0);
+        const ingStr=(m.ings||[]).map(x=>`${x.qty} ${x.unit} ${x.name}`).join(" · ");
+        body+=`<div class="meal-item">
+          <div class="meal-item-name">${m.title}</div>
+          ${ingStr?`<div class="meal-item-ings">${ingStr}</div>`:""}
+          <div class="meal-item-footer">
+            ${mt2>0?`<div class="meal-price">R$ ${mt2.toFixed(2)}</div>`:"<div></div>"}
+            <div class="meal-actions">
+              <button class="btn" style="padding:5px 10px;font-size:11px" onclick="editMeal(${curWeek},'${day}','${type}',${i})">✏️</button>
+              <button class="btn btn-danger" onclick="deleteMeal(${curWeek},'${day}','${type}',${i})">✕</button>
+            </div>
+          </div>
+        </div>`;
+      });
+    });
+    dc.innerHTML=`
+      <div class="day-head" onclick="this.closest('.day-card').classList.toggle('open')">
+        <div class="day-name">${day}</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${total>0?`<div class="day-total-pill">R$ ${total.toFixed(2)}</div>`:""}
+          <div class="chevron">▾</div>
+        </div>
+      </div>
+      <div class="day-body">${body}</div>`;
+    g.appendChild(dc);
+  });
+}
+
+/* ─── INGREDIENTS ─── */
+function saveIngredient(){
+  const name=document.getElementById("inp-ing-name").value.trim();
+  const unit=document.getElementById("inp-ing-unit").value.trim();
+  const rawPrice=document.getElementById("inp-ing-price").value.replace(/\./g,"").replace(",",".");
+  const price=parseFloat(rawPrice)||0;
+  if(!name){showToast("Digite o nome");return}
+  if(ings.find(i=>i.name.toLowerCase()===name.toLowerCase())){showToast("Já cadastrado");return}
+  ings.push({name,unit,price});ss("prm4_ings",ings);
+  recordPrice(name,price);
+  document.getElementById("inp-ing-name").value="";
+  document.getElementById("inp-ing-unit").value="";
+  document.getElementById("inp-ing-price").value="";
+  renderIngList();showToast("Ingrediente adicionado!");
+}
+function deleteIng(i){ings.splice(i,1);ss("prm4_ings",ings);renderIngList();showToast("Removido")}
+function renderIngList(){
+  const list=document.getElementById("ing-list");
+  if(!ings.length){list.innerHTML=`<div class="empty-state"><div class="emoji">🥗</div><p>Nenhum ingrediente cadastrado ainda.</p></div>`;return}
+  list.innerHTML=ings.map((i,idx)=>`
+    <div class="ing-card">
+      <div class="ing-dot">${ING_ICONS[idx%ING_ICONS.length]}</div>
+      <div class="ing-card-info"><div class="ing-card-name">${i.name}</div><div class="ing-card-unit">por ${i.unit||"unidade"}</div></div>
+      <div class="ing-card-price">R$ ${parseFloat(i.price).toFixed(2)}</div>
+      <button class="btn" onclick="openEditModal(${idx})" style="padding:6px 10px;font-size:12px">✏️</button>
+      <button class="btn btn-danger" onclick="deleteIng(${idx})">✕</button>
+    </div>`).join("");
+}
+function openEditModal(idx){
+  const i=ings[idx];
+  document.getElementById("edit-ing-idx").value=idx;
+  document.getElementById("edit-ing-name").value=i.name;
+  document.getElementById("edit-ing-unit").value=i.unit;
+  const cents=Math.round(parseFloat(i.price)*100);
+  document.getElementById("edit-ing-price").value=(cents/100).toFixed(2).replace(".",",");
+  document.getElementById("edit-overlay").classList.add("open");
+}
+function updateIngredient(){
+  const idx=parseInt(document.getElementById("edit-ing-idx").value);
+  const name=document.getElementById("edit-ing-name").value.trim();
+  const unit=document.getElementById("edit-ing-unit").value.trim();
+  const rawPrice=document.getElementById("edit-ing-price").value.replace(/\./g,"").replace(",",".");
+  const price=parseFloat(rawPrice)||0;
+  if(!name){showToast("Digite o nome");return}
+  const dup=ings.findIndex(i=>i.name.toLowerCase()===name.toLowerCase());
+  if(dup!==-1&&dup!==idx){showToast("Nome já existe");return}
+  const oldName=ings[idx].name;
+  if(oldName!==name&&priceHist[oldName]){priceHist[name]=Object.assign({},priceHist[oldName]);delete priceHist[oldName]}
+  ings[idx]={name,unit,price};ss("prm4_ings",ings);
+  recordPrice(name,price);
+  document.getElementById("edit-overlay").classList.remove("open");
+  renderIngList();showToast("Ingrediente atualizado!");
+}
+
+/* ─── SHOP ─── */
+let shopWeekFilter=null; // null = all weeks
+function renderShopWeekFilter(){
+  const ws=getWeeksNow();
+  if(shopWeekFilter===null)shopWeekFilter=new Set(ws);
+  const wrap=document.getElementById("shop-week-filter");
+  wrap.innerHTML=ws.map(w=>`
+    <button onclick="toggleShopWeek(${w})" style="padding:6px 14px;border-radius:20px;font-size:12px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;border:1.5px solid ${shopWeekFilter.has(w)?"var(--pink)":"var(--border)"};background:${shopWeekFilter.has(w)?"var(--pink-light)":"var(--surface)"};color:${shopWeekFilter.has(w)?"var(--pink)":"var(--muted)"}">${w}ª sem</button>`).join("");
+}
+function toggleShopWeek(w){
+  if(!shopWeekFilter)shopWeekFilter=new Set(getWeeksNow());
+  if(shopWeekFilter.has(w))shopWeekFilter.delete(w);
+  else shopWeekFilter.add(w);
+  renderShopWeekFilter();
+}
+function genShop(){
+  const ws=shopWeekFilter&&shopWeekFilter.size?[...shopWeekFilter]:getWeeksNow();
+  const map={};
+  ws.forEach(w=>DAYS.forEach(day=>["cafe","almoco","jantar"].forEach(type=>{
+    getMeals(curYear,curMonth,w,day,type).forEach(m=>{
+      (m.ings||[]).forEach(i=>{
+        if(!i.name)return;
+        if(!map[i.name])map[i.name]={qty:0,unit:i.unit,total:0};
+        map[i.name].qty+=i.qty;map[i.name].total+=i.total||0;
+      });
+    });
+  })));
+  const entries=Object.entries(map);
+  const content=document.getElementById("shop-content");
+  if(!entries.length){content.innerHTML=`<div class="empty-state"><div class="emoji">🛒</div><p>Nenhuma refeição nas semanas selecionadas.</p></div>`;return}
+  let grand=0;
+  let html=`<div class="card">`;
+  entries.forEach(([name,v])=>{
+    grand+=v.total;
+    html+=`<div class="shop-item">
+      <div><div class="shop-item-name">${name}</div><div class="shop-item-qty">${v.qty%1===0?v.qty:v.qty.toFixed(2)} ${v.unit}</div></div>
+      <div class="shop-item-price">R$ ${v.total.toFixed(2)}</div>
+    </div>`;
+  });
+  html+=`</div><div class="shop-total-bar">
+    <div><div class="shop-total-label">Total estimado</div><div style="font-size:11px;opacity:.6">${ws.map(w=>w+"ª sem").join(", ")} · ${MONTHS[curMonth]} ${curYear}</div></div>
+    <div class="shop-total-val">R$ ${grand.toFixed(2)}</div>
+  </div>`;
+  content.innerHTML=html;
+}
+
+/* ─── HISTORY ─── */
+let histTab="annual";
+let priceChartInst=null;
+function switchHistTab(t){
+  histTab=t;
+  document.querySelectorAll(".htab").forEach(b=>b.classList.remove("active"));
+  document.getElementById("htab-"+t).classList.add("active");
+  document.getElementById("hist-annual").style.display=t==="annual"?"block":"none";
+  document.getElementById("hist-prices").style.display=t==="prices"?"block":"none";
+  renderHistory();
+}
+function renderHistory(){histTab==="annual"?renderAnnual():renderPrices()}
+
+function renderAnnual(){
+  const container=document.getElementById("hist-annual");
+  const yearsSet=new Set([curYear]);
+  Object.keys(meals).forEach(k=>{const y=parseInt(k.split("_")[0]);if(y)yearsSet.add(y)});
+  Object.keys(weekData).forEach(k=>{const y=parseInt(k.split("_")[0]);if(y)yearsSet.add(y)});
+  const years=[...yearsSet].sort((a,b)=>b-a);
+
+  container.innerHTML=years.map(year=>{
+    const monthData=MONTHS.map((_,mi)=>{
+      const ws=getWeeks(year,mi);
+      let total=0,count=0;
+      ws.forEach(w=>DAYS.forEach(d=>["cafe","almoco","jantar"].forEach(t=>{
+        const ms=getMeals(year,mi,w,d,t);
+        count+=ms.length;
+        ms.forEach(m=>(m.ings||[]).forEach(i=>{total+=i.total||0}));
+      })));
+      const weekCount=ws.length;
+      return{total,count,weekCount};
+    });
+    const yearTotal=monthData.reduce((s,m)=>s+m.total,0);
+    const rows=MONTHS.map((mName,mi)=>{
+      const{total,count,weekCount}=monthData[mi];
+      if(!count&&year!==curYear)return"";
+      return`<div class="hist-row">
+        <div>
+          <div style="font-size:14px;font-weight:500">${mName}</div>
+          <div class="hist-row-sub">${weekCount} semana${weekCount!==1?"s":""} · ${count} refeição${count!==1?"s":""}</div>
+        </div>
+        <div class="hist-row-val">${total>0?"R$ "+total.toFixed(2):"—"}</div>
+      </div>`;
+    }).join("");
+    return`<div class="hist-year-card open">
+      <div class="hist-year-head" onclick="this.closest('.hist-year-card').classList.toggle('open')">
+        <div class="hist-year-title">${year}</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          ${yearTotal>0?`<div class="day-total-pill">R$ ${yearTotal.toFixed(2)}</div>`:""}
+          <div class="chevron">▾</div>
+        </div>
+      </div>
+      <div class="hist-year-body">${rows||"<div class='meal-empty' style='padding:8px 0'>Sem dados</div>"}</div>
+    </div>`;
+  }).join("");
+}
+
+function renderPrices(){
+  const container=document.getElementById("hist-prices");
+  if(!ings.length){container.innerHTML=`<div class="empty-state"><div class="emoji">📈</div><p>Cadastre ingredientes para ver o histórico de preços.</p></div>`;return}
+  if(!container.dataset.sel||!ings.find(i=>i.name===container.dataset.sel))container.dataset.sel=ings[0].name;
+  const selName=container.dataset.sel;
+  const btnRow=ings.map(i=>`<button class="ing-sel-btn${i.name===selName?" active":""}" onclick="selectPriceIng('${i.name}')">${i.name}</button>`).join("");
+  container.innerHTML=`<div class="ing-sel-scroll">${btnRow}</div><div id="price-chart-card" class="card"></div>`;
+  drawPriceChart(selName);
+}
+function selectPriceIng(name){
+  const c=document.getElementById("hist-prices");
+  c.dataset.sel=name;
+  c.querySelectorAll(".ing-sel-btn").forEach(b=>b.classList.toggle("active",b.textContent===name));
+  drawPriceChart(name);
+}
+function drawPriceChart(name){
+  const card=document.getElementById("price-chart-card");if(!card)return;
+  const hist=priceHist[name]||{};
+  const keys=Object.keys(hist).sort((a,b)=>{
+    const[ay,am]=a.split("_").map(Number);const[by,bm]=b.split("_").map(Number);
+    return ay!==by?ay-by:am-bm;
+  });
+  if(!keys.length){
+    card.innerHTML=`<div class="empty-state" style="padding:16px 0"><div class="emoji">📉</div><p>Nenhum histórico para <strong>${name}</strong>.<br>O preço é salvo ao adicionar ou editar.</p></div>`;return;
+  }
+  const labels=keys.map(k=>{const[y,m]=k.split("_");return`${MONTHS_SHORT[+m]} ${y}`});
+  const data=keys.map(k=>hist[k]);
+  const minV=Math.min(...data),maxV=Math.max(...data);
+  const spread=maxV-minV||1;
+  const trend=data.length>1?data[data.length-1]-data[0]:0;
+  const ing=ings.find(i=>i.name===name);
+  card.innerHTML=`
+    <div style="font-family:'Syne',sans-serif;font-size:15px;font-weight:600;margin-bottom:10px">${name}</div>
+    <div style="display:flex;gap:8px;margin-bottom:14px">
+      <div class="stat-pill" style="margin-bottom:0"><div class="stat-pill-label">Atual</div><div class="stat-pill-val pink">R$ ${parseFloat(ing?ing.price:data[data.length-1]).toFixed(2)}</div></div>
+      <div class="stat-pill" style="margin-bottom:0"><div class="stat-pill-label">Menor</div><div class="stat-pill-val">R$ ${minV.toFixed(2)}</div></div>
+      <div class="stat-pill" style="margin-bottom:0"><div class="stat-pill-label">Variação</div>
+        <div class="stat-pill-val" style="color:${trend>0?"#dc2626":trend<0?"var(--pink)":"var(--muted)"}">
+          ${trend>0?"▲":trend<0?"▼":"–"} R$ ${Math.abs(trend).toFixed(2)}
+        </div>
+      </div>
+    </div>
+    <div class="chart-wrap"><canvas id="pchart"></canvas></div>
+    <div style="margin-top:16px">
+      <div style="font-size:11px;font-weight:500;color:var(--muted);text-transform:uppercase;letter-spacing:.5px;margin-bottom:8px">Registros</div>
+      ${keys.map(k=>{const[y,m]=k.split("_");return`<div class="hist-row"><div class="hist-row-label">${MONTHS[+m]} ${y}</div><div class="hist-row-val">R$ ${hist[k].toFixed(2)}</div></div>`}).join("")}
+    </div>`;
+  if(priceChartInst){priceChartInst.destroy();priceChartInst=null}
+  const ctx=document.getElementById("pchart");if(!ctx)return;
+  priceChartInst=new Chart(ctx,{
+    type:"line",
+    data:{labels,datasets:[{label:"Preço R$",data,borderColor:"#b5386b",backgroundColor:"rgba(181,56,107,.1)",borderWidth:2.5,pointBackgroundColor:"#b5386b",pointBorderColor:"#fff",pointBorderWidth:2,pointRadius:6,pointHoverRadius:8,fill:true,tension:0.4}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`R$ ${c.parsed.y.toFixed(2)}`}}},
+      scales:{
+        x:{grid:{display:false},ticks:{font:{size:11},color:"#7a7870"}},
+        y:{grid:{color:"rgba(0,0,0,.05)"},ticks:{font:{size:11},color:"#7a7870",callback:v=>"R$"+v.toFixed(2)},suggestedMin:Math.max(0,minV-spread*0.4),suggestedMax:maxV+spread*0.4}
+      }
+    }
+  });
+}
+
+/* ─── PRICE MASK ─── */
+function maskPrice(input){
+  let raw=input.value.replace(/\D/g,"");
+  if(!raw){input.value="";return}
+  let parts=(parseInt(raw,10)/100).toFixed(2).split(".");
+  parts[0]=parts[0].replace(/\B(?=(\d{3})+(?!\d))/g,".");
+  input.value=parts.join(",");
+}
+
+/* ─── INIT ─── */
+document.getElementById("cur-year-label").textContent=curYear;
+document.getElementById("cur-month-label").textContent=MONTHS[curMonth];
+ensureWeek();
+updateLabels();
+renderWeekTabs();
+renderWeek();
+renderIngList();
+</script>
+</body>
+</html>
